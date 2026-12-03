@@ -10,6 +10,11 @@ const { JobManager } = require('./jobs');
 const { JsonFile, Library } = require('./store');
 const ffmpeg = require('./ffmpeg');
 
+// Versão portátil: biblioteca, configurações e cookies ficam ao lado do .exe.
+if (process.env.PORTABLE_EXECUTABLE_DIR) {
+  app.setPath('userData', path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'AcervoTube-dados'));
+}
+
 if (!app.requestSingleInstanceLock()) app.quit();
 
 let win = null;
@@ -28,7 +33,7 @@ function createWindow() {
     minHeight: 620,
     backgroundColor: '#0e0f13',
     autoHideMenuBar: true,
-    title: 'Acervo',
+    title: 'AcervoTube',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -157,7 +162,7 @@ function registerIpc() {
 app.whenReady().then(() => {
   const userData = app.getPath('userData');
   settings = new JsonFile(path.join(userData, 'settings.json'), {
-    outputDir: path.join(app.getPath('videos'), 'Acervo'),
+    outputDir: path.join(app.getPath('videos'), 'AcervoTube'),
   });
   library = new Library(userData);
   const ses = extractor.ses();

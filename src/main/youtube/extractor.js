@@ -5,10 +5,11 @@
  * Usa o Innertube: o mesmo endpoint interno (youtubei/v1/player) que os apps
  * oficiais usam. Alguns perfis de cliente (VR, iOS) recebem URLs diretas dos
  * servidores googlevideo, sem assinatura cifrada; tentamos um por um.
+ * Se todos recusarem, lemos a resposta do player na própria página (capture.js).
  *
- * Por que não capturar as URLs do player web numa janela Chromium oculta?
- * Testado em dez/2026: o player web usa SABR (POSTs com protocolo binário,
- * o servidor decide os pedaços). Não há URL reutilizável para capturar.
+ * Em alguns vídeos/IPs essas URLs só liberam o primeiro ~1 MB sem um PO token
+ * (testado em dez/2026). Nesse caso o download usa o motor de captura
+ * (capture.js), que grava os bytes recebidos pelo player oficial.
  *
  * Toda a rede passa pela pilha do Chromium (session.fetch), com cookies persistentes.
  */
@@ -27,7 +28,7 @@ const CLIENTS = [
     id: 28,
     context: {
       clientName: 'ANDROID_VR',
-      clientVersion: '1.62.27',
+      clientVersion: '1.65.10',
       deviceMake: 'Oculus',
       deviceModel: 'Quest 3',
       androidSdkVersion: 32,
@@ -35,7 +36,7 @@ const CLIENTS = [
       osVersion: '12L',
     },
     userAgent:
-      'com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip',
+      'com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip',
   },
   {
     name: 'IOS',
@@ -49,16 +50,6 @@ const CLIENTS = [
       osVersion: '18.3.2.22D82',
     },
     userAgent: 'com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)',
-  },
-  {
-    name: 'TVHTML5_SIMPLY_EMBEDDED_PLAYER',
-    id: 85,
-    context: {
-      clientName: 'TVHTML5_SIMPLY_EMBEDDED_PLAYER',
-      clientVersion: '2.0',
-    },
-    thirdParty: { embedUrl: 'https://www.youtube.com/' },
-    userAgent: null, // usa o UA do Chromium
   },
 ];
 
@@ -140,7 +131,6 @@ async function callPlayer(videoId, client, visitorData) {
   const body = {
     context: {
       client: { ...client.context, hl: 'pt', timeZone: 'UTC', utcOffsetMinutes: 0, ...(visitorData ? { visitorData } : {}) },
-      ...(client.thirdParty ? { thirdParty: client.thirdParty } : {}),
     },
     videoId,
     contentCheckOk: true,
@@ -284,11 +274,27 @@ async function extract(input) {
   const videoId = parseVideoId(input);
   if (!videoId) throw new Error('Link do YouTube inválido');
 
+  let innertubeErr;
   try {
     return await extractViaInnertube(videoId);
   } catch (e) {
     if (e.fatal) throw e;
-    throw new Error(`Não foi possível obter os formatos do vídeo.\n${(e.errors || [e.message]).join('\n')}`);
+    innertubeErr = e;
+  }
+  // Último recurso: lê a resposta do player na própria página (Chromium oculto).
+  // Os formatos vêm sem URL; o download usa o motor de captura.
+  try {
+    const { playerResponseViaBrowser } = require('./capture'); // lazy: evita require circular
+    const pr = await playerResponseViaBrowser(videoId);
+    const err = playabilityError(pr);
+    if (err) throw new Error(err);
+    const formats = collectFormats(pr.streamingData, browserUserAgent());
+    if (!formats.length) throw new Error('a página não listou formatos');
+    return buildInfo(videoId, pr, formats, 'BROWSER');
+  } catch (e) {
+    if (e.fatal) throw e;
+    const details = [...(innertubeErr.errors || [innertubeErr.message]), `BROWSER: ${e.message}`];
+    throw new Error(`Não foi possível obter os formatos do vídeo.\n${details.join('\n')}`);
   }
 }
 

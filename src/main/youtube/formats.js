@@ -20,6 +20,23 @@ function codecName(c) {
 
 const byBitrateDesc = (a, b) => b.bitrate - a.bitrate;
 
+/*
+ * Receita para o motor de captura (capture.js): qualidade e codecs que devem
+ * ser escondidos do player para ele entregar exatamente o formato escolhido.
+ */
+const family = (c) => (!c ? null : c.startsWith('avc1') ? 'avc1' : c.startsWith('av01') ? 'av01' : /^vp0?9/.test(c) ? 'vp9' : c.startsWith('mp4a') ? 'mp4a' : c.startsWith('opus') ? 'opus' : null);
+const BLOCK = {
+  avc1: ['av01', 'vp09', 'vp9'],
+  av01: ['vp09', 'vp9'],
+  vp9: ['av01', 'avc1'],
+  mp4a: ['opus'],
+  opus: ['mp4a'],
+};
+function captureSpec(video, audio, height) {
+  const block = [...(BLOCK[family(video?.vcodec)] || []), ...(BLOCK[family(audio?.acodec)] || [])];
+  return { height: video ? height : 144, needVideo: !!video, block };
+}
+
 function sumSize(streams) {
   if (streams.some((s) => !s.size)) return null;
   return streams.reduce((n, s) => n + s.size, 0);
@@ -56,6 +73,7 @@ function buildOptions(info, hasFfmpeg) {
           detail: `MP4 · ${codecName(mp4v.vcodec)} + ${codecName(mp4a.acodec)}`,
           size: sumSize([mp4v, mp4a]),
           height: h,
+          capture: captureSpec(mp4v, mp4a, h),
         });
       }
       const webmv = pick((f) => f.container === 'webm');
@@ -70,6 +88,7 @@ function buildOptions(info, hasFfmpeg) {
           detail: `WebM · ${codecName(webmv.vcodec)} + Opus`,
           size: sumSize([webmv, opus]),
           height: h,
+          capture: captureSpec(webmv, opus, h),
         });
       }
     }
@@ -87,6 +106,7 @@ function buildOptions(info, hasFfmpeg) {
       detail: `${m.container.toUpperCase()} · arquivo único (${codecName(m.vcodec)} + ${codecName(m.acodec)})`,
       size: sumSize([m]),
       height: m.height,
+      capture: captureSpec(m, m, m.height),
     });
   }
 
@@ -100,6 +120,7 @@ function buildOptions(info, hasFfmpeg) {
       label: 'M4A',
       detail: `AAC original · ${kbps(m4a)}`,
       size: sumSize([m4a]),
+      capture: captureSpec(null, m4a),
     });
   }
   if (opus) {
@@ -112,6 +133,7 @@ function buildOptions(info, hasFfmpeg) {
       label: hasFfmpeg ? 'Opus' : 'WebM (Opus)',
       detail: `Opus original · ${kbps(opus)} · melhor qualidade`,
       size: sumSize([opus]),
+      capture: captureSpec(null, opus),
     });
   }
   if (hasFfmpeg && (opus || m4a)) {
@@ -125,6 +147,7 @@ function buildOptions(info, hasFfmpeg) {
       label: 'MP3',
       detail: 'Convertido (VBR alta qualidade) · máxima compatibilidade',
       size: null,
+      capture: captureSpec(null, src),
     });
   }
 

@@ -1,17 +1,58 @@
 {
-  "name": "acervo",
-  "productName": "Acervo",
+  "name": "acervotube",
+  "productName": "AcervoTube",
   "version": "0.1.0",
-  "description": "Acervo pessoal offline de vídeos do YouTube (Electron)",
+  "description": "Acervo pessoal offline de vídeos do YouTube",
+  "author": "adriel45dev",
+  "homepage": "https://github.com/adriel45dev/AcervoTube",
   "main": "src/main/main.js",
   "private": true,
   "scripts": {
     "start": "electron .",
-    "check": "node --check src/main/main.js && node --check src/main/preload.js && node --check src/main/store.js && node --check src/main/jobs.js && node --check src/main/downloader.js && node --check src/main/ffmpeg.js && node --check src/main/youtube/extractor.js && node --check src/main/youtube/formats.js && node --check src/renderer/app.js"
+    "icon": "node scripts/make-icon.js",
+    "dist": "electron-builder --win nsis portable",
+    "dist:dir": "electron-builder --win --dir",
+    "check": "node --check src/main/main.js && node --check src/main/preload.js && node --check src/main/store.js && node --check src/main/jobs.js && node --check src/main/downloader.js && node --check src/main/ffmpeg.js && node --check src/main/youtube/extractor.js && node --check src/main/youtube/formats.js && node --check src/main/youtube/capture.js && node --check src/main/youtube/fragments.js && node --check src/renderer/app.js"
   },
   "license": "UNLICENSED",
+  "build": {
+    "appId": "io.github.adriel45dev.acervotube",
+    "productName": "AcervoTube",
+    "copyright": "© 2026 adriel45dev",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "node_modules/ffmpeg-static/**"
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AcervoTube",
+      "artifactName": "AcervoTube-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "AcervoTube-Portable-${version}.${ext}"
+    }
+  },
   "devDependencies": {
-    "electron": "^45.6.0"
+    "electron": "^45.6.0",
+    "electron-builder": "^26.18.0"
   },
   "dependencies": {
     "ffmpeg-static": "^5.3.0"

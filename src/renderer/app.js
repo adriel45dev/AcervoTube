@@ -201,8 +201,10 @@ $('#download').addEventListener('click', async () => {
 const STATUS = {
   queued: 'Na fila',
   downloading: 'Baixando',
+  capturing: 'Capturando pelo player',
   merging: 'Juntando vídeo e áudio',
   converting: 'Convertendo para MP3',
+  finishing: 'Finalizando',
   done: 'Salvo no acervo',
   error: 'Erro',
   canceled: 'Cancelado',
@@ -235,13 +237,18 @@ function renderJob(job) {
   }
   li.className = `job ${job.status}`;
   const pct = Math.round(job.progress * 100);
+  const active = job.status === 'downloading' || job.status === 'capturing';
   const meta = li.querySelector('.m');
+  // replaceChildren transforma null no texto "null": filtra antes.
   meta.replaceChildren(
-    el('span', {}, job.optionLabel),
-    el('span', {}, job.status === 'downloading' ? `${STATUS.downloading} ${pct}%` : STATUS[job.status]),
-    job.status === 'downloading' && job.speed ? el('span', {}, `${fmtBytes(job.speed)}/s`) : null,
-    job.status === 'downloading' && job.totalBytes ? el('span', {}, `${fmtBytes(job.bytes)} de ${fmtBytes(job.totalBytes)}`) : null,
-    job.error ? el('span', { class: 'err' }, job.error) : null
+    ...[
+      el('span', {}, job.optionLabel),
+      el('span', {}, active ? `${STATUS[job.status]} ${pct}%` : STATUS[job.status]),
+      active && job.speed ? el('span', {}, `${fmtBytes(job.speed)}/s`) : null,
+      job.status === 'capturing' && job.bytes ? el('span', {}, `${fmtBytes(job.bytes)} recebidos`) : null,
+      job.status === 'downloading' && job.totalBytes ? el('span', {}, `${fmtBytes(job.bytes)} de ${fmtBytes(job.totalBytes)}`) : null,
+      job.error ? el('span', { class: 'err' }, job.error) : null,
+    ].filter(Boolean)
   );
   li.querySelector('.bar > i').style.width = `${pct}%`;
 

@@ -25,6 +25,11 @@ function uniquePath(dir, base, ext) {
   return p;
 }
 
+/** Fatia da barra de progresso reservada ao FFmpeg. */
+function procWeightFor(mode) {
+  return mode === 'mux' || mode === 'mp3' ? 0.08 : mode === 'remux' ? 0.02 : 0;
+}
+
 function streamExt(f) {
   if (f.container === 'webm') return 'webm';
   return f.type === 'audio' ? 'm4a' : 'mp4';
@@ -53,7 +58,7 @@ class JobManager extends EventEmitter {
       title: info.title,
       author: info.author,
       thumbnail: info.thumbnail,
-      optionLabel: `${option.label} · ${option.ext.toUpperCase()}`,
+      optionLabel: option.label.toUpperCase() === option.ext.toUpperCase() ? option.label : `${option.label} · ${option.ext.toUpperCase()}`,
       status: 'queued',
       progress: 0,
       speed: 0,
@@ -82,47 +87,33 @@ class JobManager extends EventEmitter {
   async #run(job, info, option, outputDir) {
     const signal = job._controller.signal;
     const tmpDir = path.join(outputDir, TMP_DIR);
-    const parts = option.streams.map((f) => ({
-      f,
-      file: path.join(tmpDir, `${job.id}-${f.itag}.${streamExt(f)}`),
-      done: 0,
-      total: f.size || 0,
-    }));
-    // Peso do processamento (FFmpeg) na barra de progresso.
-    const procWeight = option.mode === 'mux' || option.mode === 'mp3' ? 0.08 : option.mode === 'remux' ? 0.02 : 0;
-    let speedWindow = { t: Date.now(), bytes: 0 };
+    const tmpFiles = [];
+    let mode = option.mode;
 
     try {
       fs.mkdirSync(tmpDir, { recursive: true });
       job.status = 'downloading';
       this.#emit(job, true);
 
-      await Promise.all(
-        parts.map((p) =>
-          downloadStream(this.fetch, p.f.url, p.file, {
-            headers: p.f.userAgent ? { 'User-Agent': p.f.userAgent } : {},
-            size: p.f.size,
-            signal,
-            onProgress: (done, total) => {
-              p.done = done;
-              if (total) p.total = total;
-              const all = parts.reduce((n, x) => n + x.total, 0);
-              const got = parts.reduce((n, x) => n + x.done, 0);
-              job.progress = all ? (got / all) * (1 - procWeight) : 0;
-              const now = Date.now();
-              if (now - speedWindow.t >= 1000) {
-                job.speed = (got - speedWindow.bytes) / ((now - speedWindow.t) / 1000);
-                speedWindow = { t: now, bytes: got };
-              }
-              job.bytes = got;
-              job.totalBytes = all || null;
-              this.#emit(job);
-            },
-          })
-        )
-      );
+      // Arquivos de entrada do pós-processamento: [vídeo, áudio] (mux) ou [único].
+      let inputs = null;
+      if (await this.#directWorks(option, signal)) {
+        try {
+          inputs = await this.#downloadDirect(job, option, tmpDir, tmpFiles, signal, procWeightFor(mode));
+        } catch (e) {
+          // O servidor pode cortar no meio (ex.: limite sem PO token): tenta a captura.
+          if (signal.aborted || e.status !== 403) throw e;
+        }
+      }
+      if (!inputs) {
+        if (!option.capture) throw new Error('Download direto recusado e sem alternativa de captura.');
+        // A captura entrega vídeo e áudio separados: o "arquivo único" vira junção.
+        if (mode === 'direct') mode = 'mux';
+        inputs = await this.#capture(job, info, option, tmpDir, tmpFiles, signal, procWeightFor(mode));
+      }
 
       job.speed = 0;
+      const procWeight = procWeightFor(mode);
       const base = sanitizeFilename(info.title);
       const outPath = uniquePath(outputDir, base, option.ext);
       const meta = { title: info.title, artist: info.author, comment: `https://youtu.be/${info.videoId}` };
@@ -135,14 +126,14 @@ class JobManager extends EventEmitter {
         },
       };
 
-      if (option.mode !== 'direct') {
-        job.status = option.mode === 'mp3' ? 'converting' : 'merging';
+      if (mode !== 'direct') {
+        job.status = mode === 'mp3' ? 'converting' : mode === 'remux' ? 'finishing' : 'merging';
         this.#emit(job, true);
       }
-      if (option.mode === 'mux') await ffmpeg.mux(parts[0].file, parts[1].file, outPath, option.ext, meta, ffOpts);
-      else if (option.mode === 'mp3') await ffmpeg.toMp3(parts[0].file, outPath, meta, ffOpts);
-      else if (option.mode === 'remux') await ffmpeg.remuxAudio(parts[0].file, outPath, option.ext, meta, ffOpts);
-      else fs.renameSync(parts[0].file, outPath);
+      if (mode === 'mux') await ffmpeg.mux(inputs[0], inputs[1], outPath, option.ext, meta, ffOpts);
+      else if (mode === 'mp3') await ffmpeg.toMp3(inputs[0], outPath, meta, ffOpts);
+      else if (mode === 'remux') await ffmpeg.remuxAudio(inputs[0], outPath, option.ext, meta, ffOpts);
+      else fs.renameSync(inputs[0], outPath);
 
       const thumbPath = await this.#saveThumb(info).catch(() => null);
       const item = this.library.add({
@@ -172,11 +163,105 @@ class JobManager extends EventEmitter {
         job.error = e.message;
       }
     } finally {
-      await Promise.all(parts.map((p) => fs.promises.rm(p.file, { force: true }).catch(() => {})));
+      await Promise.all(tmpFiles.map((f) => fs.promises.rm(f, { force: true }).catch(() => {})));
       await fs.promises.rmdir(tmpDir).catch(() => {}); // só remove se estiver vazio (outros jobs podem estar usando)
       job.speed = 0;
       this.#emit(job, true);
     }
+  }
+
+  /**
+   * Testa se as URLs diretas entregam além do primeiro ~1 MB. Sem PO token o
+   * servidor libera só o começo do arquivo e responde 403 ao resto.
+   */
+  async #directWorks(option, signal) {
+    if (!option.streams.every((f) => f.url)) return false;
+    for (const f of option.streams) {
+      const range = f.size && f.size > 1.2 * 1048576 ? '1048576-1049599' : '0-1023';
+      try {
+        const u = new URL(f.url);
+        u.searchParams.set('range', range);
+        const res = await this.fetch(u.toString(), {
+          headers: f.userAgent ? { 'User-Agent': f.userAgent } : {},
+          signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+        });
+        await res.arrayBuffer().catch(() => {});
+        if (!res.ok) return false;
+      } catch (e) {
+        if (signal.aborted) throw e;
+        return false;
+      }
+    }
+    return true;
+  }
+
+  async #downloadDirect(job, option, tmpDir, tmpFiles, signal, procWeight) {
+    const parts = option.streams.map((f) => {
+      const file = path.join(tmpDir, `${job.id}-${f.itag}.${streamExt(f)}`);
+      tmpFiles.push(file);
+      return { f, file, done: 0, total: f.size || 0 };
+    });
+    let speedWindow = { t: Date.now(), bytes: 0 };
+    await Promise.all(
+      parts.map((p) =>
+        downloadStream(this.fetch, p.f.url, p.file, {
+          headers: p.f.userAgent ? { 'User-Agent': p.f.userAgent } : {},
+          size: p.f.size,
+          signal,
+          onProgress: (done, total) => {
+            p.done = done;
+            if (total) p.total = total;
+            const all = parts.reduce((n, x) => n + x.total, 0);
+            const got = parts.reduce((n, x) => n + x.done, 0);
+            job.progress = all ? (got / all) * (1 - procWeight) : 0;
+            const now = Date.now();
+            if (now - speedWindow.t >= 1000) {
+              job.speed = (got - speedWindow.bytes) / ((now - speedWindow.t) / 1000);
+              speedWindow = { t: now, bytes: got };
+            }
+            job.bytes = got;
+            job.totalBytes = all || null;
+            this.#emit(job);
+          },
+        })
+      )
+    );
+    return parts.map((p) => p.file);
+  }
+
+  async #capture(job, info, option, tmpDir, tmpFiles, signal, procWeight) {
+    const { captureStreams } = require('./youtube/capture');
+    const videoFile = path.join(tmpDir, `${job.id}-cap-video`);
+    const audioFile = path.join(tmpDir, `${job.id}-cap-audio`);
+    tmpFiles.push(videoFile, audioFile);
+    job.status = 'capturing';
+    job.engine = 'capture';
+    job.progress = 0;
+    job.totalBytes = null;
+    this.#emit(job, true);
+
+    let speedWindow = { t: Date.now(), bytes: 0 };
+    const r = await captureStreams({
+      videoId: info.videoId,
+      height: option.capture.height,
+      block: option.capture.block,
+      needVideo: option.capture.needVideo,
+      videoFile,
+      audioFile,
+      signal,
+      onProgress: ({ ratio, bytes }) => {
+        job.progress = ratio * (1 - procWeight);
+        const now = Date.now();
+        if (bytes < speedWindow.bytes) speedWindow = { t: now, bytes }; // captura recomeçou
+        if (now - speedWindow.t >= 1000) {
+          job.speed = (bytes - speedWindow.bytes) / ((now - speedWindow.t) / 1000);
+          speedWindow = { t: now, bytes };
+        }
+        job.bytes = bytes;
+        this.#emit(job);
+      },
+    });
+    return option.capture.needVideo ? [r.video.file, r.audio.file] : [r.audio.file];
   }
 
   async #saveThumb(info) {

@@ -36,7 +36,10 @@ code { background: var(--panel-2); padding: 1px 6px; border-radius: 4px; }
 }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 16px; }
 .brand-icon { width: 26px; height: 26px; }
-.brand-icon rect { fill: var(--accent); }
+.brand-tube { color: var(--accent); font-weight: 700; }
+.brand-icon .c1 { fill: var(--accent); }
+.brand-icon .c2 { fill: #b83a40; }
+.brand-icon .c3 { fill: #7a2a30; }
 .brand-icon path { fill: #fff; }
 .tabs { display: flex; gap: 4px; }
 .tab {
