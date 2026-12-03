@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: file: https://i.ytimg.com; media-src file:; connect-src 'none'"
+    />
+    <title>Acervo</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <svg viewBox="0 0 24 24" class="brand-icon" aria-hidden="true">
+          <rect x="3" y="5" width="18" height="14" rx="3" />
+          <path d="M10 9.2v5.6l4.8-2.8z" />
+        </svg>
+        <span>Acervo</span>
+      </div>
+      <nav class="tabs" role="tablist">
+        <button class="tab active" data-view="save" role="tab">Salvar</button>
+        <button class="tab" data-view="library" role="tab">Biblioteca <span class="count" id="lib-count"></span></button>
+      </nav>
+      <div class="folder">
+        <button class="ghost" id="open-dir" title="Abrir pasta do acervo">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /></svg>
+          <span id="out-dir"></span>
+        </button>
+        <button class="ghost small" id="choose-dir">Alterar</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- SALVAR -->
+      <section class="view active" id="view-save">
+        <div id="ffmpeg-warning" class="banner hidden">
+          FFmpeg não encontrado: apenas formatos de arquivo único (até 360p) e áudio original estarão disponíveis.
+          Rode <code>npm install</code> para instalá-lo.
+        </div>
+
+        <form id="url-form" class="url-form">
+          <input id="url" type="text" placeholder="Cole o link do YouTube aqui" autocomplete="off" spellcheck="false" autofocus />
+          <button type="submit" id="analyze" class="primary">Analisar</button>
+        </form>
+        <p id="analyze-error" class="error hidden"></p>
+
+        <div id="loading" class="loading hidden">
+          <div class="spinner"></div>
+          <span>Analisando vídeo…</span>
+        </div>
+
+        <article id="video" class="video-card hidden">
+          <img id="video-thumb" alt="" />
+          <div class="video-body">
+            <h2 id="video-title"></h2>
+            <p class="muted"><span id="video-author"></span> · <span id="video-duration"></span></p>
+            <p id="video-saved" class="tag hidden">Já está no acervo</p>
+
+            <div class="segmented" role="tablist">
+              <button class="seg active" data-kind="video">Vídeo</button>
+              <button class="seg" data-kind="audio">Somente áudio</button>
+            </div>
+            <ul id="options" class="options"></ul>
+            <div class="actions">
+              <button id="download" class="primary">Salvar no acervo</button>
+            </div>
+          </div>
+        </article>
+
+        <section class="queue">
+          <h3 id="queue-title" class="hidden">Downloads</h3>
+          <ul id="jobs"></ul>
+        </section>
+      </section>
+
+      <!-- BIBLIOTECA -->
+      <section class="view" id="view-library">
+        <div class="library-head">
+          <input id="search" type="search" placeholder="Buscar por título ou canal" />
+          <div class="segmented small" id="lib-filter">
+            <button class="seg active" data-filter="all">Tudo</button>
+            <button class="seg" data-filter="video">Vídeos</button>
+            <button class="seg" data-filter="audio">Áudios</button>
+          </div>
+        </div>
+        <div id="library" class="grid"></div>
+        <p id="library-empty" class="empty hidden">Seu acervo está vazio. Salve algo na aba “Salvar”.</p>
+      </section>
+    </main>
+
+    <!-- PLAYER -->
+    <dialog id="player">
+      <div class="player-inner">
+        <button class="close ghost" id="player-close" aria-label="Fechar">✕</button>
+        <div id="player-media"></div>
+        <div class="player-info">
+          <h2 id="player-title"></h2>
+          <p class="muted" id="player-meta"></p>
+          <div class="player-actions">
+            <button class="ghost" id="player-open">Abrir no player do sistema</button>
+            <button class="ghost" id="player-reveal">Mostrar na pasta</button>
+            <button class="ghost" id="player-yt">Ver no YouTube</button>
+            <button class="ghost danger" id="player-remove">Remover…</button>
+          </div>
+          <p class="description" id="player-desc"></p>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="confirm" class="confirm">
+      <form method="dialog">
+        <h3>Remover do acervo?</h3>
+        <label class="check"><input type="checkbox" id="confirm-delete" checked /> Também mover o arquivo para a lixeira</label>
+        <div class="actions">
+          <button value="cancel" class="ghost">Cancelar</button>
+          <button value="ok" class="primary danger">Remover</button>
+        </div>
+      </form>
+    </dialog>
+
+    <script src="app.js"></script>
+  </body>
+</html>
