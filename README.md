@@ -46,6 +46,28 @@ pronto em ~30 s). Na fila de downloads, o estado aparece como "Capturando pelo p
 
 Para depurar a captura, rode com `ACERVO_DEBUG=1`.
 
+## Conta do YouTube (opcional)
+
+Para vídeos que exigem login (restrição de idade, checagem "confirme que você não é um
+robô", conteúdo para membros), use o botão **Entrar**, no canto superior direito.
+
+- **Entrar com o Google:** abre a página oficial de login numa janela do app. O app não
+  vê a senha: o login fica guardado como cookies na sessão que o motor de captura usa,
+  então o player oculto passa a tocar logado.
+- **Importar cookies.txt:** plano B, se o Google recusar o login dentro do app ("este
+  navegador pode não ser seguro"). Exporte os cookies do youtube.com no formato Netscape
+  com uma extensão do seu navegador e importe o arquivo. Só os cookies do YouTube e do
+  Google são lidos.
+- **Sair da conta** apaga os cookies e os dados da sessão.
+
+Nos executáveis, os cookies ficam criptografados no disco (fuse `EnableCookieEncryption`,
+com a chave protegida pelo Windows para o seu usuário). Com `npm start` eles ficam sem
+essa criptografia. No portátil, o login não acompanha o pendrive para outro computador:
+lá é preciso entrar de novo.
+
+O YouTube pode restringir contas usadas para baixar vídeos em grande volume. Se possível,
+use uma conta secundária.
+
 ## Quando a extração parar de funcionar
 
 O YouTube muda os clientes internos com frequência. Normalmente basta atualizar
@@ -54,5 +76,6 @@ app mostra o motivo da falha de cada cliente, o que ajuda a descobrir qual quebr
 
 ## Limitações
 
-- Não baixa transmissões ao vivo, vídeos privados nem vídeos com restrição de idade (que exigem login).
+- Não baixa transmissões ao vivo nem vídeos privados.
+- Vídeos com restrição de idade ou para membros exigem entrar numa conta com acesso a eles.
 - Sem FFmpeg, só ficam disponíveis o arquivo único (geralmente 360p) e o áudio no formato original.

@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: file: https://i.ytimg.com; media-src file:; connect-src 'none'"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: file: https://i.ytimg.com https://yt3.ggpht.com https://*.googleusercontent.com; media-src file:; connect-src 'none'"
     />
     <title>AcervoTube</title>
     <link rel="stylesheet" href="styles.css" />
@@ -30,6 +30,24 @@
           <span id="out-dir"></span>
         </button>
         <button class="ghost small" id="choose-dir">Alterar</button>
+      </div>
+      <div class="account">
+        <button class="ghost" id="account-btn" aria-haspopup="menu" aria-expanded="false">
+          <img id="account-photo" class="avatar hidden" alt="" referrerpolicy="no-referrer" />
+          <svg id="account-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></svg>
+          <span id="account-label">Entrar</span>
+        </button>
+        <div id="account-menu" class="menu hidden" role="menu">
+          <div id="menu-out">
+            <p class="menu-note">Entre na sua conta para salvar vídeos com restrição de idade, bloqueados pela checagem anti-bot ou exclusivos para membros.</p>
+            <button class="menu-item" id="login-btn" role="menuitem">Entrar com o Google</button>
+            <button class="menu-item" id="import-btn" role="menuitem">Importar cookies.txt…</button>
+          </div>
+          <div id="menu-in" class="hidden">
+            <p class="menu-note" id="account-who"></p>
+            <button class="menu-item danger" id="logout-btn" role="menuitem">Sair da conta</button>
+          </div>
+        </div>
       </div>
     </header>
 

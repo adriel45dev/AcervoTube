@@ -46,6 +46,7 @@ const state = {
   library: [],
   libFilter: 'all',
   current: null, // item aberto no player
+  account: { loggedIn: false },
 };
 
 // ---------------------------------------------------------------------------
@@ -113,8 +114,21 @@ async function analyze(url) {
   $('#analyze').disabled = false;
 
   if (!r.ok) {
-    $('#analyze-error').textContent = r.error;
-    $('#analyze-error').classList.remove('hidden');
+    const box = $('#analyze-error');
+    box.replaceChildren(r.error);
+    if (r.needsLogin) {
+      box.append(
+        el('br'),
+        state.account.loggedIn
+          ? el('span', {}, 'Mesmo com a conta conectada o YouTube recusou. A conta pode não ter acesso a este vídeo.')
+          : el(
+              'button',
+              { class: 'primary login-cta', onclick: async () => { if ((await doLogin()).loggedIn) analyze(url); } },
+              'Entrar no YouTube e tentar de novo'
+            )
+      );
+    }
+    box.classList.remove('hidden');
     return;
   }
   state.video = r.video;
@@ -248,6 +262,9 @@ function renderJob(job) {
       job.status === 'capturing' && job.bytes ? el('span', {}, `${fmtBytes(job.bytes)} recebidos`) : null,
       job.status === 'downloading' && job.totalBytes ? el('span', {}, `${fmtBytes(job.bytes)} de ${fmtBytes(job.totalBytes)}`) : null,
       job.error ? el('span', { class: 'err' }, job.error) : null,
+      job.needsLogin && !state.account.loggedIn
+        ? el('button', { class: 'ghost small', onclick: () => doLogin() }, 'Entrar no YouTube')
+        : null,
     ].filter(Boolean)
   );
   li.querySelector('.bar > i').style.width = `${pct}%`;
@@ -392,9 +409,70 @@ $('#confirm').addEventListener('close', async () => {
 });
 
 // ---------------------------------------------------------------------------
+// Conta do YouTube (opcional)
+
+function renderAccount(a) {
+  state.account = a || { loggedIn: false };
+  const { loggedIn, name, handle, photo } = state.account;
+  $('#account-label').textContent = loggedIn ? name || 'Conectado' : 'Entrar';
+  $('#account-photo').classList.toggle('hidden', !(loggedIn && photo));
+  $('#account-icon').classList.toggle('hidden', !!(loggedIn && photo));
+  if (loggedIn && photo) $('#account-photo').src = photo;
+  $('#menu-out').classList.toggle('hidden', loggedIn);
+  $('#menu-in').classList.toggle('hidden', !loggedIn);
+  $('#account-who').textContent = loggedIn
+    ? `Conectado${name ? ` como ${name}` : ''}${handle ? ` (${handle})` : ''}. Vídeos que exigem login serão salvos com esta conta.`
+    : '';
+}
+
+function toggleMenu(open) {
+  const menu = $('#account-menu');
+  const show = open ?? menu.classList.contains('hidden');
+  menu.classList.toggle('hidden', !show);
+  $('#account-btn').setAttribute('aria-expanded', String(show));
+}
+
+async function doLogin() {
+  toggleMenu(false);
+  $('#account-label').textContent = 'Entrando…';
+  const a = await acervo.login();
+  renderAccount(a);
+  return state.account;
+}
+
+$('#account-btn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleMenu();
+});
+document.addEventListener('click', (e) => {
+  if (!$('#account-menu').contains(e.target)) toggleMenu(false);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') toggleMenu(false);
+});
+$('#login-btn').addEventListener('click', doLogin);
+$('#logout-btn').addEventListener('click', async () => {
+  toggleMenu(false);
+  renderAccount(await acervo.logout());
+});
+$('#import-btn').addEventListener('click', async () => {
+  toggleMenu(false);
+  const r = await acervo.importCookies();
+  if (!r) return;
+  if (!r.ok) {
+    alert(`Não foi possível importar: ${r.error}`);
+    return;
+  }
+  renderAccount(r);
+  if (!r.loggedIn) alert(`${r.imported} cookies importados, mas nenhum de login do YouTube. Exporte os cookies com a conta conectada no navegador.`);
+});
+
+// ---------------------------------------------------------------------------
 // Inicialização
 
 (async () => {
+  renderAccount({ loggedIn: false });
+  acervo.account().then(renderAccount);
   const s = await acervo.state();
   $('#out-dir').textContent = s.outputDir;
   $('#ffmpeg-warning').classList.toggle('hidden', s.ffmpeg);

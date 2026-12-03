@@ -9,6 +9,7 @@ const { buildOptions, publicOption } = require('./youtube/formats');
 const { JobManager } = require('./jobs');
 const { JsonFile, Library } = require('./store');
 const ffmpeg = require('./ffmpeg');
+const account = require('./account');
 
 // Versão portátil: biblioteca, configurações e cookies ficam ao lado do .exe.
 if (process.env.PORTABLE_EXECUTABLE_DIR) {
@@ -108,6 +109,23 @@ function registerIpc() {
         },
         options: options.map(publicOption),
       };
+    } catch (e) {
+      return { ok: false, error: e.message, needsLogin: !!e.needsLogin };
+    }
+  });
+
+  ipcMain.handle('account:status', () => account.status().catch(() => ({ loggedIn: false })));
+  ipcMain.handle('account:login', () => account.login(win));
+  ipcMain.handle('account:logout', () => account.logout());
+  ipcMain.handle('account:import', async () => {
+    const r = await dialog.showOpenDialog(win, {
+      title: 'Importar cookies do YouTube',
+      filters: [{ name: 'cookies.txt (formato Netscape)', extensions: ['txt'] }],
+      properties: ['openFile'],
+    });
+    if (r.canceled || !r.filePaths[0]) return null;
+    try {
+      return { ok: true, ...(await account.importCookies(r.filePaths[0])) };
     } catch (e) {
       return { ok: false, error: e.message };
     }

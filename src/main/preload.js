@@ -7,6 +7,11 @@ contextBridge.exposeInMainWorld('acervo', {
   openDir: () => ipcRenderer.invoke('settings:openDir'),
 
   analyze: (url) => ipcRenderer.invoke('yt:analyze', url),
+
+  account: () => ipcRenderer.invoke('account:status'),
+  login: () => ipcRenderer.invoke('account:login'),
+  logout: () => ipcRenderer.invoke('account:logout'),
+  importCookies: () => ipcRenderer.invoke('account:import'),
   download: (videoId, optionId) => ipcRenderer.invoke('dl:start', { videoId, optionId }),
   cancel: (id) => ipcRenderer.invoke('dl:cancel', id),
   dismiss: (id) => ipcRenderer.invoke('dl:dismiss', id),

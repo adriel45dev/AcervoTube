@@ -12,7 +12,7 @@
     "icon": "node scripts/make-icon.js",
     "dist": "electron-builder --win nsis portable",
     "dist:dir": "electron-builder --win --dir",
-    "check": "node --check src/main/main.js && node --check src/main/preload.js && node --check src/main/store.js && node --check src/main/jobs.js && node --check src/main/downloader.js && node --check src/main/ffmpeg.js && node --check src/main/youtube/extractor.js && node --check src/main/youtube/formats.js && node --check src/main/youtube/capture.js && node --check src/main/youtube/fragments.js && node --check src/renderer/app.js"
+    "check": "node --check src/main/main.js && node --check src/main/preload.js && node --check src/main/store.js && node --check src/main/account.js && node --check src/main/jobs.js && node --check src/main/downloader.js && node --check src/main/ffmpeg.js && node --check src/main/youtube/extractor.js && node --check src/main/youtube/formats.js && node --check src/main/youtube/capture.js && node --check src/main/youtube/fragments.js && node --check src/renderer/app.js"
   },
   "license": "UNLICENSED",
   "build": {
@@ -48,6 +48,10 @@
     },
     "portable": {
       "artifactName": "AcervoTube-Portable-${version}.${ext}"
+    },
+    "electronFuses": {
+      "enableCookieEncryption": true,
+      "runAsNode": false
     }
   },
   "devDependencies": {

@@ -16,6 +16,7 @@
 const { session, app } = require('electron');
 
 const PARTITION = 'persist:youtube';
+const NEEDS_LOGIN = /LOGIN_REQUIRED|sign in|faça login|fazer login|não é um robô|not a bot|idade|your age|membros|members/i;
 const ORIGIN = 'https://www.youtube.com';
 
 /**
@@ -114,6 +115,7 @@ async function getVisitorData() {
     const res = await ses().fetch(`${ORIGIN}/`, {
       headers: { 'Accept-Language': 'pt-BR,pt;q=0.9,en;q=0.8' },
       signal: AbortSignal.timeout(15000),
+      credentials: 'omit', // anônimo, mesmo com conta conectada
     });
     const html = await res.text();
     const m = html.match(/"VISITOR_DATA"\s*:\s*"([^"]+)"/);
@@ -151,6 +153,8 @@ async function callPlayer(videoId, client, visitorData) {
     headers,
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(20000),
+    // Os perfis VR/iOS não usam a conta: enviar os cookies dela só atrapalharia.
+    credentials: 'omit',
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.json();
@@ -294,7 +298,10 @@ async function extract(input) {
   } catch (e) {
     if (e.fatal) throw e;
     const details = [...(innertubeErr.errors || [innertubeErr.message]), `BROWSER: ${e.message}`];
-    throw new Error(`Não foi possível obter os formatos do vídeo.\n${details.join('\n')}`);
+    const err = new Error(`Não foi possível obter os formatos do vídeo.\n${details.join('\n')}`);
+    // Restrição de idade, checagem anti-bot, membros: entrar na conta pode resolver.
+    err.needsLogin = details.some((d) => NEEDS_LOGIN.test(d));
+    throw err;
   }
 }
 

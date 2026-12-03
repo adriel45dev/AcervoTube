@@ -161,6 +161,8 @@ class JobManager extends EventEmitter {
       else {
         job.status = 'error';
         job.error = e.message;
+        // O player recusou por login (idade, anti-bot, membros): a interface oferece entrar.
+        job.needsLogin = /faça login|fazer login|sign in|robô|not a bot|idade|your age|membros|members/i.test(e.message);
       }
     } finally {
       await Promise.all(tmpFiles.map((f) => fs.promises.rm(f, { force: true }).catch(() => {})));

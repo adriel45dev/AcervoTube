@@ -51,6 +51,23 @@ code { background: var(--panel-2); padding: 1px 6px; border-radius: 4px; }
 .folder { margin-left: auto; display: flex; align-items: center; gap: 4px; min-width: 0; }
 #out-dir { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; }
 
+/* Conta */
+.account { position: relative; }
+.avatar { width: 22px; height: 22px; border-radius: 50%; object-fit: cover; }
+#account-label { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 10; width: 280px;
+  background: var(--panel-2); border: 1px solid var(--border); border-radius: var(--radius);
+  padding: 6px; box-shadow: 0 12px 32px rgba(0,0,0,.45);
+}
+.menu-note { margin: 6px 8px 8px; color: var(--muted); font-size: 12px; line-height: 1.45; }
+.menu-item {
+  display: block; width: 100%; text-align: left; background: none; border: 0; border-radius: 8px; padding: 8px 10px;
+}
+.menu-item:hover { background: var(--bg); }
+.menu-item.danger { color: var(--accent-2); }
+.error .login-cta { display: inline-block; margin-top: 10px; }
+
 .ghost {
   display: inline-flex; align-items: center; gap: 6px;
   background: none; border: 1px solid transparent; border-radius: 8px; padding: 6px 10px; color: var(--muted);
