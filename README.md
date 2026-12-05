@@ -8,6 +8,11 @@ npm install
 npm start
 ```
 
+## Versão para o navegador
+
+Existe também uma versão do AcervoTube que roda direto no YouTube, como script do Tampermonkey,
+sem instalar o app: [AcervoTube-userscript](https://github.com/adriel45dev/AcervoTube-userscript).
+
 ## Gerar os executáveis (Windows)
 
 ```bash
